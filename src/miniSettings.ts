@@ -22,8 +22,8 @@ export function defaultMiniLayout(): MiniLayout {
       { id: "score", enabled: true, size: 2 },
       { id: "categories", enabled: true, size: 2 },
       { id: "verdict", enabled: true, size: 2 },
+      { id: "chart", enabled: true, size: 2 },
       { id: "current", enabled: true, size: 2 },
-      { id: "chart", enabled: false, size: 2 },
     ],
   };
 }
