@@ -124,9 +124,9 @@ function MiniTopCategories({ scoring }: { scoring: TodayScoring | null }) {
 }
 
 function requiredMiniSize(mode: MiniMode, textSize: MiniTextSize): { width: number; height: number } {
-  if (mode === "detailed") return { width: 390, height: 280 };
-  if (textSize === "large") return { width: 340, height: 252 };
-  return { width: 300, height: 228 };
+  if (mode === "detailed") return { width: 390, height: 300 };
+  if (textSize === "large") return { width: 340, height: 288 };
+  return { width: 320, height: 274 };
 }
 
 export function MiniView() {
@@ -608,7 +608,7 @@ export function MiniView() {
           </section>
         );
       }
-      return <MiniActivityChart data={dayCumulative} />;
+      return <MiniActivityChart data={dayCumulative} usefulLabel={kindLabels.useful} wasteLabel={kindLabels.waste} />;
     };
     const chrome = (id: MiniBlockId, pinned: boolean) => {
       if (!editing) return null;
