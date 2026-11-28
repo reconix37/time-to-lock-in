@@ -52,6 +52,6 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'TTLI ${{ github.ref_name }}'
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
