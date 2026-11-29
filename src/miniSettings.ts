@@ -9,7 +9,7 @@ export interface MiniBlockCfg {
 }
 
 export interface MiniLayout {
-  version: 1;
+  version: 1 | 2;
   blocks: MiniBlockCfg[];
 }
 
@@ -17,7 +17,7 @@ export const MINI_BLOCK_IDS: MiniBlockId[] = ["score", "categories", "verdict", 
 
 export function defaultMiniLayout(): MiniLayout {
   return {
-    version: 1,
+    version: 2,
     blocks: [
       { id: "score", enabled: true, size: 2 },
       { id: "categories", enabled: true, size: 2 },
@@ -50,8 +50,9 @@ export function parseMiniLayout(json: string | undefined): MiniLayout {
   if (json !== undefined && json !== "") {
     try {
       const parsed: unknown = JSON.parse(json);
+      const parsedVer = (parsed as { version?: unknown })?.version;
       if (parsed !== null && typeof parsed === "object"
-        && (parsed as { version?: unknown }).version === 1
+        && (parsedVer === 1 || parsedVer === 2)
         && Array.isArray((parsed as { blocks?: unknown }).blocks)) {
         const seen = new Set<MiniBlockId>();
         const blocks: MiniBlockCfg[] = [];
@@ -61,14 +62,15 @@ export function parseMiniLayout(json: string | undefined): MiniLayout {
             && MINI_BLOCK_IDS.includes(block.id as MiniBlockId)
             && !seen.has(block.id as MiniBlockId)) {
             seen.add(block.id as MiniBlockId);
-            blocks.push({ id: block.id as MiniBlockId, enabled: block.enabled !== false, size: block.size === 1 ? 1 : 2 });
+            const enabled = parsedVer === 1 && block.id === "chart" ? true : block.enabled !== false;
+            blocks.push({ id: block.id as MiniBlockId, enabled, size: block.size === 1 ? 1 : 2 });
           }
         }
         if (blocks.length > 0) {
           for (const id of MINI_BLOCK_IDS) {
-            if (!seen.has(id)) blocks.push({ id, enabled: id === "chart" ? false : true, size: 2 });
+            if (!seen.has(id)) blocks.push({ id, enabled: true, size: 2 });
           }
-          return { version: 1, blocks };
+          return { version: 2, blocks };
         }
       }
     } catch {
@@ -79,7 +81,7 @@ export function parseMiniLayout(json: string | undefined): MiniLayout {
 }
 
 export function serializeMiniLayout(layout: MiniLayout): string {
-  return JSON.stringify({ version: 1, blocks: layout.blocks.map(({ id, enabled, size }) => ({ id, enabled, size })) });
+  return JSON.stringify({ version: 2, blocks: layout.blocks.map(({ id, enabled, size }) => ({ id, enabled, size })) });
 }
 
 export interface MiniSettings {
