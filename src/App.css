@@ -794,15 +794,17 @@ body.is-mini-brow #root { min-height: 0; }
 .mini-body::-webkit-scrollbar { width: 6px; }
 .mini-body::-webkit-scrollbar-track { background: transparent; }
 .mini-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-.mini-body.is-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, auto); overflow-x: hidden; overflow-y: auto; }
+.mini-body.is-layout { display: flex; flex-direction: column; gap: 4px; overflow-x: hidden; overflow-y: auto; }
 .mini-pair {
   display: grid;
+  flex-shrink: 0;
   min-width: 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(120px, 42cqw, 170px)), 1fr));
   gap: 4px;
 }
 .mini-flow {
   display: grid;
+  flex-shrink: 0;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: minmax(min-content, auto);
