@@ -166,6 +166,7 @@ export function MiniView() {
   const modeRef = useRef<MiniMode>(mode);
   const textSizeRef = useRef<MiniTextSize>(textSize);
   const cornerRef = useRef<MiniCorner | null>(null);
+  const lastCumulativeFetchRef = useRef<number>(0);
   modeRef.current = mode;
   textSizeRef.current = textSize;
 
@@ -208,7 +209,11 @@ export function MiniView() {
       setCornerTuck(miniSettings.cornerTuck);
       setLayout(miniSettings.layout);
       if (miniSettings.layout.blocks.some((block) => block.id === "chart" && block.enabled)) {
-        void invoke<TodayCumulative>("get_today_cumulative").then(setDayCumulative).catch(() => undefined);
+        const nowMs = Date.now();
+        if (nowMs - lastCumulativeFetchRef.current >= 25_000) {
+          lastCumulativeFetchRef.current = nowMs;
+          void invoke<TodayCumulative>("get_today_cumulative").then(setDayCumulative).catch(() => undefined);
+        }
       }
       setKindLabels({
         useful: settings.kind_label_useful ?? defaultKindLabels.useful,
