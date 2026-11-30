@@ -1480,6 +1480,14 @@ pub fn today_cumulative(
                        CAST(strftime('%s', local_day, 'utc') AS INTEGER) * 1000 AS day_start_ms,
                        CAST(strftime('%s', local_day, '+1 day', 'utc') AS INTEGER) * 1000 AS day_end_ms
                 FROM context
+             ), day_segments AS MATERIALIZED (
+                SELECT segments.ts_start, segments.ts_end, categories.kind
+                FROM segments
+                LEFT JOIN categories ON categories.id = COALESCE(segments.category_id, 0)
+                WHERE segments.status IN ('active', 'crashed')
+                  AND segments.ts_start >= (SELECT day_start_ms - 86400000 FROM bounds)
+                  AND segments.ts_start < (SELECT MIN(current_ms, day_end_ms) FROM bounds)
+                  AND segments.ts_end > (SELECT day_start_ms FROM bounds)
              ), hours(hour) AS (
                 SELECT 0
                 UNION ALL
@@ -1493,18 +1501,16 @@ pub fn today_cumulative(
              ), hourly AS (
                 SELECT buckets.hour,
                        buckets.bucket_end_ms AS timestamp_ms,
-                       COALESCE(SUM(CASE WHEN categories.kind = 'useful' THEN
-                           MAX(0, MIN(segments.ts_end, buckets.bucket_end_ms, buckets.current_ms) - MAX(segments.ts_start, buckets.bucket_start_ms))
+                       COALESCE(SUM(CASE WHEN day_segments.kind = 'useful' THEN
+                           MAX(0, MIN(day_segments.ts_end, buckets.bucket_end_ms, buckets.current_ms) - MAX(day_segments.ts_start, buckets.bucket_start_ms))
                        ELSE 0 END), 0) AS useful_ms,
-                       COALESCE(SUM(CASE WHEN categories.kind = 'waste' THEN
-                           MAX(0, MIN(segments.ts_end, buckets.bucket_end_ms, buckets.current_ms) - MAX(segments.ts_start, buckets.bucket_start_ms))
+                       COALESCE(SUM(CASE WHEN day_segments.kind = 'waste' THEN
+                           MAX(0, MIN(day_segments.ts_end, buckets.bucket_end_ms, buckets.current_ms) - MAX(day_segments.ts_start, buckets.bucket_start_ms))
                        ELSE 0 END), 0) AS waste_ms
                 FROM buckets
-                LEFT JOIN segments
-                  ON segments.status IN ('active', 'crashed')
-                 AND segments.ts_end > buckets.bucket_start_ms
-                 AND segments.ts_start < MIN(buckets.bucket_end_ms, buckets.current_ms)
-                LEFT JOIN categories ON categories.id = COALESCE(segments.category_id, 0)
+                LEFT JOIN day_segments
+                  ON day_segments.ts_end > buckets.bucket_start_ms
+                 AND day_segments.ts_start < MIN(buckets.bucket_end_ms, buckets.current_ms)
                 GROUP BY buckets.hour, buckets.bucket_end_ms
              ), boundary_points AS (
                 SELECT day_start_ms AS timestamp_ms, 0 AS hour,
@@ -1519,19 +1525,17 @@ pub fn today_cumulative(
              ), current_point AS (
                 SELECT bounds.current_ms AS timestamp_ms,
                        CAST(strftime('%H', bounds.current_ms / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour,
-                       COALESCE(SUM(CASE WHEN categories.kind = 'useful' THEN
-                           MAX(0, MIN(segments.ts_end, bounds.current_ms, bounds.day_end_ms) - MAX(segments.ts_start, bounds.day_start_ms))
+                       COALESCE(SUM(CASE WHEN day_segments.kind = 'useful' THEN
+                           MAX(0, MIN(day_segments.ts_end, bounds.current_ms, bounds.day_end_ms) - MAX(day_segments.ts_start, bounds.day_start_ms))
                        ELSE 0 END), 0) AS useful_ms,
-                       COALESCE(SUM(CASE WHEN categories.kind = 'waste' THEN
-                           MAX(0, MIN(segments.ts_end, bounds.current_ms, bounds.day_end_ms) - MAX(segments.ts_start, bounds.day_start_ms))
+                       COALESCE(SUM(CASE WHEN day_segments.kind = 'waste' THEN
+                           MAX(0, MIN(day_segments.ts_end, bounds.current_ms, bounds.day_end_ms) - MAX(day_segments.ts_start, bounds.day_start_ms))
                        ELSE 0 END), 0) AS waste_ms,
                        1 AS is_current
                 FROM bounds
-                LEFT JOIN segments
-                  ON segments.status IN ('active', 'crashed')
-                 AND segments.ts_end > bounds.day_start_ms
-                 AND segments.ts_start < MIN(bounds.current_ms, bounds.day_end_ms)
-                LEFT JOIN categories ON categories.id = COALESCE(segments.category_id, 0)
+                LEFT JOIN day_segments
+                  ON day_segments.ts_end > bounds.day_start_ms
+                 AND day_segments.ts_start < MIN(bounds.current_ms, bounds.day_end_ms)
              )
              SELECT timestamp_ms, hour, useful_ms, waste_ms, is_current
              FROM boundary_points, bounds

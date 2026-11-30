@@ -923,46 +923,54 @@ fn get_today_segments() -> Result<Vec<Segment>, String> {
 }
 
 #[tauri::command]
-fn get_today_cumulative() -> Result<TodayCumulative, String> {
-    let connection = db::open()?;
-    let cumulative = db::today_cumulative(&connection, db::now_ms(), None)?;
-    Ok(TodayCumulative {
-        points: cumulative
-            .points
-            .into_iter()
-            .map(|point| CumulativePoint {
-                timestamp_ms: point.timestamp_ms,
-                hour: point.hour,
-                useful_ms: point.useful_ms,
-                waste_ms: point.waste_ms,
-                is_current: point.is_current,
-            })
-            .collect(),
-        useful_goal_min: cumulative.useful_goal_min,
-        waste_limit_min: cumulative.waste_limit_min,
+async fn get_today_cumulative() -> Result<TodayCumulative, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let connection = db::open()?;
+        let cumulative = db::today_cumulative(&connection, db::now_ms(), None)?;
+        Ok(TodayCumulative {
+            points: cumulative
+                .points
+                .into_iter()
+                .map(|point| CumulativePoint {
+                    timestamp_ms: point.timestamp_ms,
+                    hour: point.hour,
+                    useful_ms: point.useful_ms,
+                    waste_ms: point.waste_ms,
+                    is_current: point.is_current,
+                })
+                .collect(),
+            useful_goal_min: cumulative.useful_goal_min,
+            waste_limit_min: cumulative.waste_limit_min,
+        })
     })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn get_day_cumulative(local_date: String) -> Result<TodayCumulative, String> {
-    let connection = db::open()?;
-    let (_, day_end_ms) = db::local_date_bounds(&connection, &local_date)?;
-    let cumulative = db::today_cumulative(&connection, day_end_ms, Some(local_date.as_str()))?;
-    Ok(TodayCumulative {
-        points: cumulative
-            .points
-            .into_iter()
-            .map(|point| CumulativePoint {
-                timestamp_ms: point.timestamp_ms,
-                hour: point.hour,
-                useful_ms: point.useful_ms,
-                waste_ms: point.waste_ms,
-                is_current: point.is_current,
-            })
-            .collect(),
-        useful_goal_min: cumulative.useful_goal_min,
-        waste_limit_min: cumulative.waste_limit_min,
+async fn get_day_cumulative(local_date: String) -> Result<TodayCumulative, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let connection = db::open()?;
+        let (_, day_end_ms) = db::local_date_bounds(&connection, &local_date)?;
+        let cumulative = db::today_cumulative(&connection, day_end_ms, Some(local_date.as_str()))?;
+        Ok(TodayCumulative {
+            points: cumulative
+                .points
+                .into_iter()
+                .map(|point| CumulativePoint {
+                    timestamp_ms: point.timestamp_ms,
+                    hour: point.hour,
+                    useful_ms: point.useful_ms,
+                    waste_ms: point.waste_ms,
+                    is_current: point.is_current,
+                })
+                .collect(),
+            useful_goal_min: cumulative.useful_goal_min,
+            waste_limit_min: cumulative.waste_limit_min,
+        })
     })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
