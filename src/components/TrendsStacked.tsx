@@ -3,11 +3,12 @@ import { formatLocalDate, type DailySeriesDay } from "../trends";
 import type { KindLabels } from "../share";
 import { ChartTooltip } from "./ChartTooltip";
 import { useI18n } from "../i18nContext";
+import { rangeOptionLabel, type TrendsRangeOption } from "./ContinuousTimelineChart";
 
 interface TrendsStackedProps {
   days: DailySeriesDay[];
-  range: 7 | 30;
-  onRangeChange: (range: 7 | 30) => void;
+  range: TrendsRangeOption;
+  onRangeChange: (range: TrendsRangeOption) => void;
   formatDuration: (milliseconds: number) => string;
   kindLabels: KindLabels;
   selectedDate: string | null;
@@ -25,7 +26,7 @@ const PLOT_HEIGHT = HEIGHT - TOP - BOTTOM;
 
 export function TrendsStacked({ days, range, onRangeChange, formatDuration, kindLabels, selectedDate, onSelectDate }: TrendsStackedProps) {
   const { lang, t } = useI18n();
-  const visibleDays = days.slice(-range);
+  const visibleDays = range === 0 ? days : days.slice(-range);
   const latestDay = visibleDays[visibleDays.length - 1];
   const [hoverDate, setHoverDate] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState({ x: 0, y: 0, visible: false });
@@ -39,9 +40,10 @@ export function TrendsStacked({ days, range, onRangeChange, formatDuration, kind
   const yMax = Math.ceil(largestValue / 3_600_000) * 3_600_000;
   const y = (value: number) => TOP + (1 - value / yMax) * PLOT_HEIGHT;
   const slotWidth = PLOT_WIDTH / Math.max(visibleDays.length, 1);
-  const barWidth = Math.min(range === 7 ? 72 : 20, slotWidth * 0.68);
+  const barWidth = Math.max(1.5, Math.min(range === 7 ? 72 : 20, slotWidth * 0.68));
   const x = (index: number) => LEFT + slotWidth * index + slotWidth / 2;
   const yTicks = [0, yMax / 2, yMax];
+  const labelStep = Math.max(1, Math.ceil(visibleDays.length / 8));
   const usefulGoalLabel = t("trends.goalLabel", { label: kindLabels.useful });
 
   return (
@@ -49,14 +51,14 @@ export function TrendsStacked({ days, range, onRangeChange, formatDuration, kind
       <div className="card-heading trends-heading">
         <div><span className="eyebrow">{t("trends.compositionEyebrow")}</span><h2 id="stacked-title">{t("trends.compositionTitle")}</h2></div>
         <div className="segmented-control" aria-label={t("trends.period")}>
-          {([7, 30] as const).map((option) => (
+          {([7, 30, 365, 0] as const).map((option) => (
             <button
               type="button"
               key={option}
               aria-pressed={range === option}
               onClick={() => onRangeChange(option)}
             >
-              {t("common.days", { count: option })}
+              {rangeOptionLabel(option, lang, (c) => t("common.days", { count: c }))}
             </button>
           ))}
         </div>
@@ -69,11 +71,11 @@ export function TrendsStacked({ days, range, onRangeChange, formatDuration, kind
       </div>
 
       <div
-        className={`trends-plot ${range === 30 ? "is-dense" : ""}`}
+        className={`trends-plot ${visibleDays.length > 14 ? "is-dense" : ""}`}
         onMouseLeave={() => setTooltip((current) => ({ ...current, visible: false }))}
         onScroll={() => setTooltip((current) => ({ ...current, visible: false }))}
       >
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t("trends.compositionAria", { days: range })}>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t("trends.compositionAria", { days: visibleDays.length })}>
           {yTicks.map((tick) => (
             <g className="trends-grid-tick" key={tick}>
               <line x1={LEFT} x2={WIDTH - RIGHT} y1={y(tick)} y2={y(tick)} />
@@ -85,7 +87,7 @@ export function TrendsStacked({ days, range, onRangeChange, formatDuration, kind
             const neutralTop = y(day.useful_ms + day.neutral_ms);
             const totalTop = y(day.observed_ms);
             const bottom = y(0);
-            const showLabel = range === 7 || index % 5 === 0 || index === visibleDays.length - 1;
+            const showLabel = range === 7 || index === 0 || index === visibleDays.length - 1 || index % labelStep === 0;
             const tooltip = [
               formatLocalDate(day.local_date, { weekday: "long", day: "numeric", month: "long" }, lang),
               `${kindLabels.useful}: ${formatDuration(day.useful_ms)}`,

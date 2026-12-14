@@ -1295,9 +1295,25 @@ pub fn progress_series(connection: &Connection) -> Result<Vec<DailyProgressRecor
 }
 
 pub fn daily_series(connection: &Connection, days: i64) -> Result<Vec<DailySeriesRecord>, String> {
-    if !(1..=366).contains(&days) {
-        return Err("days must be between 1 and 366".to_string());
-    }
+    let resolved_days = if days == 0 {
+        let span: i64 = connection
+            .query_row(
+                "SELECT COALESCE(
+                    CAST(julianday(date('now', 'localtime')) - julianday(MIN(local_date)) AS INTEGER) + 1,
+                    30
+                 )
+                 FROM daily_stats",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(30);
+        span.clamp(7, 3650)
+    } else {
+        if !(1..=3650).contains(&days) {
+            return Err("days must be between 0 (all) and 3650".to_string());
+        }
+        days
+    };
 
     let mut statement = connection
         .prepare(
@@ -1362,7 +1378,7 @@ pub fn daily_series(connection: &Connection, days: i64) -> Result<Vec<DailySerie
         )
         .map_err(|error| error.to_string())?;
     let records = statement
-        .query_map([days], |row| {
+        .query_map([resolved_days], |row| {
             Ok(DailySeriesRecord {
                 local_date: row.get(0)?,
                 useful_ms: row.get(1)?,

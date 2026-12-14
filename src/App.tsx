@@ -21,6 +21,7 @@ import { ScorePanel, type TodayScoring } from "./components/ScorePanel";
 import { CategoryMark } from "./components/CategoryIcon";
 import { TrendsStacked } from "./components/TrendsStacked";
 import { TrendsTrend } from "./components/TrendsTrend";
+import { ContinuousTimelineChart, type TrendsRangeOption } from "./components/ContinuousTimelineChart";
 import type { ProgressOverview } from "./progress";
 import { formatLocalDate, type AfkDay, type DailySeriesDay } from "./trends";
 import {
@@ -204,7 +205,7 @@ function DashboardView() {
   const [shareBusy, setShareBusy] = useState<"day" | "week" | "challenge" | null>(null);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [dashboardView, setDashboardView] = useState<"today" | "trends">("today");
-  const [trendsRange, setTrendsRange] = useState<7 | 30>(7);
+  const [trendsRange, setTrendsRange] = useState<TrendsRangeOption>(30);
   const [apps, setApps] = useState<AppToday[]>([]);
   const [scoring, setScoring] = useState<TodayScoring | null>(null);
   const [loading, setLoading] = useState(true);
@@ -269,7 +270,7 @@ function DashboardView() {
           invoke<Category[]>("get_categories"),
           invoke<ProgressOverview>("get_progress_overview"),
           invoke<TodayCumulative>("get_today_cumulative"),
-          invoke<DailySeriesDay[]>("get_daily_series", { days: 36 }),
+          invoke<DailySeriesDay[]>("get_daily_series", { days: trendsRange === 0 ? 0 : Math.max(trendsRange + 6, 36) }),
           invoke<AfkDay[]>("get_afk_series", { days: 30 }),
           invoke<AppToday[]>("get_apps_today"),
           invoke<TodayScoring>("get_today_scoring"),
@@ -302,7 +303,7 @@ function DashboardView() {
     } finally {
       setLoading(false);
     }
-  }, [dayPrintDate, t]);
+  }, [dayPrintDate, trendsRange, t]);
 
   useEffect(() => {
     if (dayCumulativeDate === "") return;
@@ -1340,6 +1341,18 @@ function DashboardView() {
             <div className="card trends-skeleton skeleton" aria-label={t("dashboard.trendsLoading")} />
           ) : (
             <>
+              <ContinuousTimelineChart
+                days={dailySeries}
+                range={trendsRange}
+                onRangeChange={setTrendsRange}
+                formatDuration={formatDuration}
+                kindLabels={kindLabels}
+                selectedDate={dayCumulativeDate}
+                onSelectDate={(date) => {
+                  setDayCumulativeDate(date);
+                  setDayCalendarOpen(false);
+                }}
+              />
               <TrendsStacked
                 days={dailySeries}
                 range={trendsRange}

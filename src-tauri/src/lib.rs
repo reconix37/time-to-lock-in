@@ -388,26 +388,30 @@ fn get_progress_overview() -> Result<ProgressOverview, String> {
 }
 
 #[tauri::command]
-fn get_daily_series(days: i64) -> Result<Vec<DailySeriesDay>, String> {
-    let connection = db::open()?;
-    db::daily_series(&connection, days).map(|series| {
-        series
-            .into_iter()
-            .map(|day| DailySeriesDay {
-                local_date: day.local_date,
-                useful_ms: day.useful_ms,
-                neutral_ms: day.neutral_ms,
-                waste_ms: day.waste_ms,
-                observed_ms: day.observed_ms,
-                useful_goal_min: day.useful_goal_min,
-                waste_limit_min: day.waste_limit_min,
-                observed_min: day.observed_min,
-                passed: day.passed,
-                useful_xp: day.useful_xp,
-                useful_ma_7d_ms: day.useful_ma_7d_ms,
-            })
-            .collect()
+async fn get_daily_series(days: i64) -> Result<Vec<DailySeriesDay>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let connection = db::open()?;
+        db::daily_series(&connection, days).map(|series| {
+            series
+                .into_iter()
+                .map(|day| DailySeriesDay {
+                    local_date: day.local_date,
+                    useful_ms: day.useful_ms,
+                    neutral_ms: day.neutral_ms,
+                    waste_ms: day.waste_ms,
+                    observed_ms: day.observed_ms,
+                    useful_goal_min: day.useful_goal_min,
+                    waste_limit_min: day.waste_limit_min,
+                    observed_min: day.observed_min,
+                    passed: day.passed,
+                    useful_xp: day.useful_xp,
+                    useful_ma_7d_ms: day.useful_ma_7d_ms,
+                })
+                .collect()
+        })
     })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
